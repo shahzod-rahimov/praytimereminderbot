@@ -140,80 +140,59 @@ function toCapitalize(str) {
 
 async function sendPrayTimeOnTime(bot) {
   try {
-    const users = await Users.find({});
+    const users = await Users.find({ region: { $exists: true } });
+    if (users.length === 0) return;
+
+    const regions = await Regions.find({});
+    const regionsMap = regions.reduce((acc, region) => {
+      acc[region.region_name] = region;
+      return acc;
+    }, {});
+
     const date = new Date();
+    const currentHour = date.getHours();
+    const currentMinute = date.getMinutes();
 
-    users.forEach(async (user) => {
-      if (user.region) {
-        const data = await Regions.findOne({ region_name: user.region });
+    users.forEach((user) => {
+      const data = regionsMap[user.region];
+      if (!data) return;
 
-        const bomdod = new Date();
-        bomdod.setHours(...data.tong_saharlik.split(":"));
-        const quyosh = new Date();
-        quyosh.setHours(...data.quyosh.split(":"));
-        const peshin = new Date();
-        peshin.setHours(...data.peshin.split(":"));
-        const asr = new Date();
-        asr.setHours(...data.asr.split(":"));
-        const shom = new Date();
-        shom.setHours(...data.shom_iftor.split(":"));
-        const hufton = new Date();
-        hufton.setHours(...data.hufton.split(":"));
+      const prayerTimes = {
+        "Bomdod": data.tong_saharlik,
+        "Quyosh": data.quyosh,
+        "Peshin": data.peshin,
+        "Asr": data.asr,
+        "Shom": data.shom_iftor,
+        "Xufton": data.hufton,
+      };
 
-        if (
-          bomdod.getHours() == date.getHours() &&
-          bomdod.getMinutes() == date.getMinutes()
-        ) {
-          bot.sendMessage(
-            user.user_id,
-            `<b>🌆 Bomdod ${data.tong_saharlik} da kirdi</b>`,
-            { parse_mode: "Html" }
-          );
-        } else if (
-          quyosh.getHours() == date.getHours() &&
-          quyosh.getMinutes() == date.getMinutes()
-        ) {
-          bot.sendMessage(
-            user.user_id,
-            `<b>🌅 Bomdod ${data.quyosh} da chiqdi</b>`,
-            { parse_mode: "Html" }
-          );
-        } else if (
-          peshin.getHours() == date.getHours() &&
-          peshin.getMinutes() == date.getMinutes()
-        ) {
-          bot.sendMessage(
-            user.user_id,
-            `<b>🏙 Peshin ${data.peshin} da kirdi</b>`,
-            { parse_mode: "Html" }
-          );
-        } else if (
-          asr.getHours() == date.getHours() &&
-          asr.getMinutes() == date.getMinutes()
-        ) {
-          bot.sendMessage(user.user_id, `<b>🌁 Asr ${data.asr} da kirdi</b>`, {
-            parse_mode: "Html",
-          });
-        } else if (
-          shom.getHours() == date.getHours() &&
-          shom.getMinutes() == date.getMinutes()
-        ) {
-          bot.sendMessage(
-            user.user_id,
-            `<b>🌄 Shom ${data.shom_iftor} da kirdi</b>`,
-            { parse_mode: "Html" }
-          );
-        } else if (
-          hufton.getHours() == date.getHours() &&
-          hufton.getMinutes() == date.getMinutes()
-        ) {
-          bot.sendMessage(
-            user.user_id,
-            `<b>🌃 Xufton ${data.hufton} da kirdi</b>`,
-            {
-              parse_mode: "Html",
-            }
-          );
+      for (const [prayer, time] of Object.entries(prayerTimes)) {
+        const [hour, minute] = time.split(':').map(Number);
+
+        if (hour === currentHour && minute === currentMinute) {
+          let message = '';
+          switch (prayer) {
+            case 'Bomdod':
+              message = `<b>🌆 Bomdod ${time} da kirdi</b>`;
+              break;
+            case 'Quyosh':
+              message = `<b>🌅 Bomdod ${time} da chiqdi</b>`;
+              break;
+            case 'Peshin':
+              message = `<b>🏙 Peshin ${time} da kirdi</b>`;
+              break;
+            case 'Asr':
+              message = `<b>🌁 Asr ${time} da kirdi</b>`;
+              break;
+            case 'Shom':
+              message = `<b>🌄 Shom ${time} da kirdi</b>`;
+              break;
+            case 'Xufton':
+              message = `<b>🌃 Xufton ${time} da kirdi</b>`;
+              break;
+          }
+          bot.sendMessage(user.user_id, message, { parse_mode: "Html" });
+          break; // Exit loop once a match is found for the user
         }
       }
     });
@@ -223,84 +202,60 @@ async function sendPrayTimeOnTime(bot) {
 }
 
 async function sendPrayTimeOnRemindTime(bot) {
-  const users = await Users.find({});
-  const date = new Date();
+  try {
+    const users = await Users.find({
+      region: { $exists: true },
+      remind_time: { $exists: true, $ne: 0 },
+    });
+    if (users.length === 0) return;
 
-  users.forEach(async (user) => {
-    if (user.region) {
-      const data = await Regions.findOne({ region_name: user.region });
+    const regions = await Regions.find({});
+    const regionsMap = regions.reduce((acc, region) => {
+      acc[region.region_name] = region;
+      return acc;
+    }, {});
+
+    const date = new Date();
+    const currentHour = date.getHours();
+    const currentMinute = date.getMinutes();
+
+    users.forEach((user) => {
+      const data = regionsMap[user.region];
+      if (!data) return;
+
       const remind_time = user.remind_time;
 
-      const bomdod = new Date();
-      bomdod.setHours(...data.tong_saharlik.split(":"));
-      bomdod.setMinutes(bomdod.getMinutes() - remind_time);
-      const peshin = new Date();
-      peshin.setHours(...data.peshin.split(":"));
-      peshin.setMinutes(peshin.getMinutes() - remind_time);
-      const asr = new Date();
-      asr.setHours(...data.asr.split(":"));
-      asr.setMinutes(asr.getMinutes() - remind_time);
-      const shom = new Date();
-      shom.setHours(...data.shom_iftor.split(":"));
-      shom.setMinutes(shom.getMinutes() - remind_time);
-      const hufton = new Date();
-      hufton.setHours(...data.hufton.split(":"));
-      hufton.setMinutes(hufton.getMinutes() - remind_time);
+      const prayerTimes = {
+        "Bomdod": data.tong_saharlik,
+        "Peshin": data.peshin,
+        "Asr": data.asr,
+        "Shom": data.shom_iftor,
+        "Xufton": data.hufton,
+      };
 
-      if (remind_time) {
-        if (
-          bomdod.getHours() == date.getHours() &&
-          bomdod.getMinutes() == date.getMinutes()
-        ) {
+      for (const [prayer, time] of Object.entries(prayerTimes)) {
+        const [hour, minute] = time.split(':').map(Number);
+
+        const reminderDate = new Date();
+        reminderDate.setHours(hour);
+        reminderDate.setMinutes(minute - remind_time);
+
+        const reminderHour = reminderDate.getHours();
+        const reminderMinute = reminderDate.getMinutes();
+
+        if (reminderHour === currentHour && reminderMinute === currentMinute) {
           bot.sendMessage(
             user.user_id,
-            `<b>Bomdod kirishiga ${remind_time} daqiqa qoldi</b>`,
+            `<b>${prayer} kirishiga ${remind_time} daqiqa qoldi</b>`,
             { parse_mode: "Html" }
           );
-        } else if (
-          peshin.getHours() == date.getHours() &&
-          peshin.getMinutes() == date.getMinutes()
-        ) {
-          bot.sendMessage(
-            user.user_id,
-            `<b>Peshin kirishiga ${remind_time} daqiqa qoldi</b>`,
-            { parse_mode: "Html" }
-          );
-        } else if (
-          asr.getHours() == date.getHours() &&
-          asr.getMinutes() == date.getMinutes()
-        ) {
-          bot.sendMessage(
-            user.user_id,
-            `<b>Asr kirishiga ${remind_time} daqiqa qoldi</b>`,
-            {
-              parse_mode: "Html",
-            }
-          );
-        } else if (
-          shom.getHours() == date.getHours() &&
-          shom.getMinutes() == date.getMinutes()
-        ) {
-          bot.sendMessage(
-            user.user_id,
-            `<b>Shom kirishiga ${remind_time} daqiqa qoldi</b>`,
-            { parse_mode: "Html" }
-          );
-        } else if (
-          hufton.getHours() == date.getHours() &&
-          hufton.getMinutes() == date.getMinutes()
-        ) {
-          bot.sendMessage(
-            user.user_id,
-            `<b>Xufton kirishiga ${remind_time} daqiqa qoldi</b>`,
-            {
-              parse_mode: "Html",
-            }
-          );
+          break; // Exit loop once a match is found for the user
         }
       }
-    }
-  });
+    });
+  } catch (error) {
+    console.log(error);
+  }
 }
 
 async function getUser(user_id, bot) {
